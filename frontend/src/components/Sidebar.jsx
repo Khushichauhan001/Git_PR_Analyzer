@@ -3,6 +3,7 @@ import {
   ShieldAlert,
   GitPullRequest,
   BarChart3,
+  FolderGit2,
 } from "lucide-react"
 
 import { Link } from "react-router-dom"
@@ -45,6 +46,26 @@ const Sidebar = () => {
 
           <span className="hidden lg:block">
             Dashboard
+          </span>
+        </Link>
+
+        {/* Repositories */}
+        <Link
+          to="/repositories"
+          className="
+            flex items-center
+            justify-center lg:justify-start
+            gap-3
+            p-3
+            rounded-xl
+            hover:bg-[#1F2937]
+            transition-all duration-300
+          "
+        >
+          <FolderGit2 size={20} />
+
+          <span className="hidden lg:block">
+            Repositories
           </span>
         </Link>
 

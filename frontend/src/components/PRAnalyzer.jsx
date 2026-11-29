@@ -1,8 +1,9 @@
 import { useState } from "react";
-import axios from "axios";
+import api from "../api/client";
+import SeverityBadge from "./SeverityBadge";
+import { fromApi, parsePrUrl } from "../utils/analysisHistory";
 
-const PRAnalyzer = () => {
-
+const PRAnalyzer = ({ onAnalysisComplete }) => {
   const [prUrl, setPrUrl] = useState("");
 const [loading, setLoading] = useState(false);
 const [error, setError] = useState("");
@@ -15,12 +16,17 @@ const handleAnalyze = async () => {
     return;
   }
 
+  if (!parsePrUrl(prUrl)) {
+    setError("Enter a valid URL like https://github.com/owner/repo/pull/123");
+    return;
+  }
+
   try {
     setLoading(true);
     setError("");
 
-    const response = await axios.post(
-      "http://127.0.0.1:8000/predict",
+    const response = await api.post(
+      "/predict",
       {
         pr_url: prUrl,
       }
@@ -28,11 +34,13 @@ const handleAnalyze = async () => {
 
     console.log("Backend Response:", response.data);
 
-    setResult(response.data);
+    const record = fromApi(response.data);
+    setResult(record);
+    onAnalysisComplete?.(record);
 
   } catch (err) {
     console.error(err);
-    setError("Something went wrong");
+    setError(err.response?.data?.detail ?? "Something went wrong");
   } finally {
     setLoading(false);
   }
@@ -97,9 +105,7 @@ const handleAnalyze = async () => {
 
       <p>
         <span className="text-gray-400">Risk Level :</span>{" "}
-        <span className="font-semibold">
-          {result.label}
-        </span>
+        <SeverityBadge risk={result.severity} />
       </p>
 
       <p>
@@ -114,6 +120,12 @@ const handleAnalyze = async () => {
       <div className="bg-[#111827] rounded-xl p-4 whitespace-pre-wrap">
         {result.explanation}
       </div>
+
+      {!result.saved && (
+        <p className="text-yellow-400 text-sm">
+          This result could not be saved to history (database unavailable).
+        </p>
+      )}
 
     </div>
 
