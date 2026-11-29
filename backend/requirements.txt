@@ -7,4 +7,8 @@ accelerate
 pydantic
 python-multipart
 python-dotenv
-requests
+requestssqlalchemy>=2.0
+psycopg[binary]>=3.2
+pytest
+httpx
+alembic

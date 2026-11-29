@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import StatsCard from "../components/StatsCard"
 import PRTable from "../components/PRTable"
 import RiskPieChart from "../charts/RiskPieChart"
@@ -6,8 +7,26 @@ import AISuggestions from "../components/AISuggestions"
 import ActivityFeed from "../components/ActivityFeed"
 import TerminalLogs from "../components/TerminalLogs"
 import PRAnalyzer from "../components/PRAnalyzer"
+import { useApp } from "../context/AppContext"
+import {
+  computeStats,
+  buildPieData,
+  buildWeeklyData,
+  percentOf,
+} from "../utils/analysisHistory"
 
 const Dashboard = () => {
+  const { latest: history, runs, addRun, historyError, historyWaiting } = useApp()
+
+  const stats = useMemo(() => computeStats(history), [history])
+  const pieData = useMemo(() => buildPieData(stats), [stats])
+  const weeklyData = useMemo(() => buildWeeklyData(runs), [runs])
+
+  const shareText = (count) =>
+    stats.total === 0
+      ? "No PRs analyzed yet"
+      : `${percentOf(count, stats.total)}% of analyzed PRs`
+
   return (
     <div className="space-y-8">
 
@@ -19,12 +38,17 @@ const Dashboard = () => {
           PR Risk Dashboard
         </h1>
 
-         
-          <PRAnalyzer />
-
-        <p className="text-gray-400 mt-2">
+        <p className="text-gray-400 mt-2 mb-6">
           Monitor pull request vulnerabilities and AI risk analysis
         </p>
+
+        <PRAnalyzer onAnalysisComplete={addRun} />
+
+        {historyError && (
+          <p className={`${historyWaiting ? "text-yellow-400" : "text-red-400"} text-sm`}>
+            {historyError}
+          </p>
+        )}
 
       </div>
 
@@ -41,36 +65,40 @@ const Dashboard = () => {
 
         <StatsCard
           title="Total PRs"
-          value="128"
+          value={stats.total}
           color="text-blue-400"
           type="total"
+          subtitle={stats.total === 0 ? "No PRs analyzed yet" : "Unique PRs analyzed"}
         />
 
         <StatsCard
           title="Critical Risks"
-          value="12"
+          value={stats.critical}
           color="text-red-400"
           type="critical"
+          subtitle={shareText(stats.critical)}
         />
 
         <StatsCard
           title="Medium Risks"
-          value="36"
+          value={stats.medium}
           color="text-yellow-400"
           type="medium"
+          subtitle={shareText(stats.medium)}
         />
 
         <StatsCard
           title="Safe PRs"
-          value="80"
+          value={stats.safe}
           color="text-green-400"
           type="safe"
+          subtitle={shareText(stats.safe)}
         />
 
       </div>
 
       {/* Table */}
-      <PRTable />
+      <PRTable analyses={history} />
 
       {/* Charts */}
       <div
@@ -82,18 +110,18 @@ const Dashboard = () => {
         "
       >
 
-        <RiskPieChart />
+        <RiskPieChart data={pieData} total={stats.total} />
 
-        <WeeklyActivityChart />
+        <WeeklyActivityChart data={weeklyData} />
 
       </div>
-         <ActivityFeed />       
+      <ActivityFeed runs={runs} />
       {/* i might remove it later at the end of project if i donot like the Dashboard , it donot provide much info and just consume space */}
-       
-      <TerminalLogs />
+
+      <TerminalLogs runs={runs} />
 
       {/* AI Suggestions */}
-      <AISuggestions />
+      <AISuggestions records={history} runs={runs} />
 
     </div>
   )

@@ -1,1 +1,6 @@
 @import "tailwindcss";
+/* Dark background everywhere, including below short pages */
+html,
+body {
+  background-color: #0b0f19;
+}
