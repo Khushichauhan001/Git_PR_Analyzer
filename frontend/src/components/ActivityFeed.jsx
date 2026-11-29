@@ -1,45 +1,28 @@
 import {
   ShieldAlert,
-  GitPullRequest,
-  Brain,
+  Activity,
   CheckCircle2,
 } from "lucide-react"
+import { Link } from "react-router-dom"
+import { displayTitle, repoLabel, timeAgo } from "../utils/analysisHistory"
 
-const activities = [
-  {
-    id: 1,
-    icon: <GitPullRequest size={18} />,
-    title: "New pull request detected",
-    description: "payment-service • #231",
-    color: "text-blue-400",
-  },
+const EVENT_STYLE = {
+  Critical: { icon: <ShieldAlert size={18} />, color: "text-red-400", verb: "Critical risk detected" },
+  Medium: { icon: <Activity size={18} />, color: "text-yellow-400", verb: "Medium risk detected" },
+  Safe: { icon: <CheckCircle2 size={18} />, color: "text-green-400", verb: "Marked safe" },
+}
 
-  {
-    id: 2,
-    icon: <Brain size={18} />,
-    title: "AI risk analysis started",
-    description: "Running CodeBERT classification",
-    color: "text-purple-400",
-  },
+const ActivityFeed = ({ runs = [] }) => {
+  const activities = runs.slice(0, 6).map((run, index) => ({
+    id: run.analysisId ?? `unsaved-${index}`,
+    link: run.analysisId ? `/pull-requests/${run.analysisId}` : null,
+    ...EVENT_STYLE[run.severity],
+    title: `${EVENT_STYLE[run.severity].verb}: ${displayTitle(run)}`,
+    description: `${repoLabel(run)} • ${(run.confidence * 100).toFixed(1)}% confidence${run.source === "branch" ? " • branch" : ""}`,
+    time: timeAgo(run.analyzedAt),
+  }))
 
-  {
-    id: 3,
-    icon: <ShieldAlert size={18} />,
-    title: "Critical vulnerability found",
-    description: "Authentication validation removed",
-    color: "text-red-400",
-  },
 
-  {
-    id: 4,
-    icon: <CheckCircle2 size={18} />,
-    title: "Deployment protection enabled",
-    description: "PR merge temporarily blocked",
-    color: "text-green-400",
-  },
-]
-
-const ActivityFeed = () => {
   return (
     <div
       className="
@@ -62,7 +45,7 @@ const ActivityFeed = () => {
           </h2>
 
           <p className="text-gray-400 text-sm mt-1">
-            Real-time PR monitoring events
+            Latest analysis results
           </p>
 
         </div>
@@ -83,7 +66,7 @@ const ActivityFeed = () => {
 
           <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
 
-          Live
+          {runs.length} analyses
 
         </div>
 
@@ -92,8 +75,13 @@ const ActivityFeed = () => {
       {/* Activities */}
       <div className="space-y-4">
 
+        {activities.length === 0 && (
+          <p className="text-gray-400 text-sm">No activity yet. Analyze a PR to see events here.</p>
+        )}
+
         {activities.map((activity) => (
-          <div
+          <Link
+            to={activity.link ?? "#"}
             key={activity.id}
             className="
               flex items-start
@@ -143,10 +131,10 @@ const ActivityFeed = () => {
 
             {/* Time */}
             <p className="text-xs text-gray-500">
-              just now
+              {activity.time}
             </p>
 
-          </div>
+          </Link>
         ))}
 
       </div>

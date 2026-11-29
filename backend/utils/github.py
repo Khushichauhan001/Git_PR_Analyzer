@@ -119,8 +119,8 @@ def extract_pr_details(pr_url):
     return owner, repo, pull_number
 
 
-def fetch_pr_files(pr_url, token=None):
-    """Concatenated patches of every file in the PR (GitHub caps this at 3000 files)."""
+def fetch_pr_diff(pr_url, token=None):
+    """(concatenated patches, changed filenames) for a PR (GitHub caps this at 3000 files)."""
 
     owner, repo, pull_number = extract_pr_details(pr_url)
 
@@ -130,7 +130,39 @@ def fetch_pr_files(pr_url, token=None):
         max_items=3000,
     )
 
-    return patches_to_text(files)
+    return patches_to_text(files), [f.get("filename", "") for f in files]
+
+
+def fetch_pr_files(pr_url, token=None):
+    """Concatenated patches of every file in the PR."""
+    return fetch_pr_diff(pr_url, token)[0]
+
+
+def fetch_pr_info(owner, repo, number, token=None):
+    pr = github_get(f"/repos/{owner}/{repo}/pulls/{number}", token)
+    return {
+        "title": pr.get("title"),
+        "author": (pr.get("user") or {}).get("login"),
+        "files_changed": pr.get("changed_files"),
+        "additions": pr.get("additions"),
+        "deletions": pr.get("deletions"),
+    }
+
+
+def summarize_files(files, max_patch_chars=20000):
+    """File list for the UI; very large patches are cut to keep responses small."""
+    out = []
+    for f in files:
+        patch = f.get("patch")
+        out.append({
+            "filename": f["filename"],
+            "status": f.get("status"),
+            "additions": f.get("additions", 0),
+            "deletions": f.get("deletions", 0),
+            "patch": patch[:max_patch_chars] if patch else None,
+            "patch_truncated": bool(patch and len(patch) > max_patch_chars),
+        })
+    return out
 
 
 def fetch_branch_diff(owner, repo, base, head, token=None):
@@ -144,7 +176,11 @@ def fetch_branch_diff(owner, repo, base, head, token=None):
 
     return {
         "diff": patches_to_text(files),
+        "files": files,
         "files_changed": len(files),
+        "additions": sum(f.get("additions", 0) for f in files),
+        "deletions": sum(f.get("deletions", 0) for f in files),
         "ahead_by": data.get("ahead_by", 0),
+        "author": ((data.get("commits") or [{}])[-1].get("author") or {}).get("login"),
         "url": f"https://github.com/{owner}/{repo}/compare/{base}...{head}",
     }

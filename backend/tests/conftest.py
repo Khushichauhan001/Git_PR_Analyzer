@@ -20,7 +20,7 @@ os.environ["DATABASE_URL"] = os.getenv(
 classifier_stub = types.ModuleType("services.classifier")
 classifier_stub.predict_pr = lambda text: {"label": "high_risk", "confidence": 0.9312}
 explanation_stub = types.ModuleType("services.explanation")
-explanation_stub.generate_explanation = lambda text: "Auth check removed."
+explanation_stub.generate_explanation = lambda text, title=None, filenames=None: "Auth check removed."
 sys.modules["services.classifier"] = classifier_stub
 sys.modules["services.explanation"] = explanation_stub
 
@@ -48,6 +48,16 @@ def clean_db():
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(analyze_module, "fetch_pr_files", lambda url, token=None: "- verifyToken(user)\n")
+    monkeypatch.setattr(
+        analyze_module, "fetch_pr_diff", lambda url, token=None: ("- verifyToken(user)\n", ["routes/admin.js"])
+    )
+    monkeypatch.setattr(
+        analyze_module,
+        "fetch_pr_info",
+        lambda owner, repo, number, token=None: {
+            "title": "Remove auth check", "author": "dev",
+            "files_changed": 2, "additions": 5, "deletions": 9,
+        },
+    )
     with TestClient(app) as c:
         yield c

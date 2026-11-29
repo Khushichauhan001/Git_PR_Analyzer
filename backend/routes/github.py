@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, Header, Query
 
 from utils.github import (
     GITHUB_TOKEN,
+    fetch_branch_diff,
     github_get,
     github_get_paginated,
     parse_repo,
+    summarize_files,
 )
 
 router = APIRouter(prefix="/github", tags=["github"])
@@ -128,3 +130,21 @@ def list_pulls(
         }
         for p in pulls
     ]
+
+
+
+@router.get("/repos/{owner}/{repo}/pulls/{number}/files")
+def pull_files(owner: str, repo: str, number: int, token: Optional[str] = Depends(github_token)):
+    files = github_get_paginated(f"/repos/{owner}/{repo}/pulls/{number}/files", token, max_items=3000)
+    return summarize_files(files)
+
+
+@router.get("/repos/{owner}/{repo}/compare")
+def compare_files(
+    owner: str,
+    repo: str,
+    base: str = Query(...),
+    head: str = Query(...),
+    token: Optional[str] = Depends(github_token),
+):
+    return summarize_files(fetch_branch_diff(owner, repo, base, head, token)["files"])

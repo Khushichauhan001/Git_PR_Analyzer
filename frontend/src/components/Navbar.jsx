@@ -1,6 +1,12 @@
-import {  Bell, ChevronDown, GitBranch } from "lucide-react"
+import { Bell, ChevronDown, GitBranch } from "lucide-react"
+import { Link } from "react-router-dom"
+import { useApp } from "../context/AppContext"
 
 const Navbar = () => {
+  const { github, activeRepo, latest } = useApp()
+  const login = github.data?.login
+  const criticalCount = latest.filter((r) => r.severity === "Critical").length
+
   return (
     <div
       className="
@@ -106,7 +112,9 @@ const Navbar = () => {
         >
 
           {/* Repo Selector */}
-          <button
+          <Link
+            to={activeRepo ? `/repositories/${activeRepo.owner}/${activeRepo.name}` : "/repositories"}
+            title="Open repository"
             className="
               flex items-center
               gap-3
@@ -129,8 +137,8 @@ const Navbar = () => {
                 Active Repo
               </p>
 
-              <h3 className="text-sm font-semibold">
-                payment-service
+              <h3 className="text-sm font-semibold max-w-[180px] truncate">
+                {activeRepo ? activeRepo.name : "Select a repo"}
               </h3>
 
             </div>
@@ -140,10 +148,12 @@ const Navbar = () => {
               className="text-gray-400"
             />
 
-          </button>
+          </Link>
 
-          {/* Notifications */}
-          <button
+          {/* Notifications: critical PRs */}
+          <Link
+            to="/vulnerabilities"
+            title={criticalCount ? `${criticalCount} critical PR${criticalCount > 1 ? "s" : ""}` : "No critical PRs"}
             className="
               relative
 
@@ -165,22 +175,25 @@ const Navbar = () => {
             <Bell size={18} />
 
             {/* Notification Dot */}
-            <span
-              className="
-                absolute
-                top-3 right-3
+            {criticalCount > 0 && (
+              <span
+                className="
+                  absolute
+                  top-3 right-3
 
-                w-2 h-2
+                  w-2 h-2
 
-                rounded-full
-                bg-red-500
-              "
-            />
+                  rounded-full
+                  bg-red-500
+                "
+              />
+            )}
 
-          </button>
+          </Link>
 
           {/* Profile */}
-          <div
+          <Link
+            to="/repositories"
             className="
               flex items-center
               gap-3
@@ -198,29 +211,33 @@ const Navbar = () => {
           >
 
             {/* Avatar */}
-            <div
-              className="
-                w-10 h-10
+            {github.data?.avatar_url ? (
+              <img src={github.data.avatar_url} alt="" className="w-10 h-10 rounded-full" />
+            ) : (
+              <div
+                className="
+                  w-10 h-10
 
-                rounded-full
+                  rounded-full
 
-                bg-gradient-to-r
-                from-blue-500
-                to-cyan-400
+                  bg-gradient-to-r
+                  from-blue-500
+                  to-cyan-400
 
-                flex items-center justify-center
+                  flex items-center justify-center
 
-                font-bold
-              "
-            >
-              N
-            </div>
+                  font-bold
+                "
+              >
+                {login ? login.charAt(0).toUpperCase() : "?"}
+              </div>
+            )}
 
             {/* User Info */}
             <div className="hidden sm:block">
 
               <p className="text-xs text-gray-400">
-                Connected GitHub
+                {login ? "Connected GitHub" : "GitHub"}
               </p>
 
               <div className="flex items-center gap-2">
@@ -228,14 +245,14 @@ const Navbar = () => {
                 <GitBranch size={14} />
 
                 <h3 className="text-sm font-semibold">
-                  khushi-dev
+                  {login ?? "Not connected"}
                 </h3>
 
               </div>
 
             </div>
 
-          </div>
+          </Link>
 
         </div>
 

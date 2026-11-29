@@ -6,10 +6,16 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from services.explanation import generate_explanation
-from services.classifier import predict_pr
+from services.models import get_models
 from services.history import AnalysisOut, map_severity, save_analysis
-from utils.github import fetch_branch_diff, fetch_pr_files, github_get, parse_pr_url, parse_repo
+from utils.github import (
+    fetch_branch_diff,
+    fetch_pr_diff,
+    fetch_pr_info,
+    github_get,
+    parse_pr_url,
+    parse_repo,
+)
 from routes.github import github_token
 from db.database import get_db
 
@@ -34,13 +40,20 @@ def run_and_save(db: Session, target: dict, code: str) -> dict:
     if not code.strip():
         raise HTTPException(status_code=422, detail="No code changes found to analyze.")
 
+    # Waits here if the models are still loading after a (re)start.
+    predict_pr, generate_explanation = get_models()
+
     print("STEP 2")
 
     classification = predict_pr(code)
 
     print("STEP 3")
 
-    explanation = generate_explanation(code)
+    explanation = generate_explanation(code, target.get("title"), target.get("filenames"))
+    explanation_source = "phi2"
+    if isinstance(explanation, tuple):
+        explanation, explanation_source = explanation
+    target = {**target, "explanation_source": explanation_source}
 
     print("STEP 4")
 
@@ -71,6 +84,12 @@ def run_and_save(db: Session, target: dict, code: str) -> dict:
             "source": target.get("source", "pr"),
             "branch": target.get("branch"),
             "base_branch": target.get("base_branch"),
+            "title": target.get("title"),
+            "author": target.get("author"),
+            "files_changed": target.get("files_changed"),
+            "additions": target.get("additions"),
+            "deletions": target.get("deletions"),
+            "explanation_source": target.get("explanation_source"),
             "severity": map_severity(classification["label"]),
             "saved": False,
         }
@@ -115,9 +134,11 @@ def analyze_pr(
 
     print("STEP 1")
 
-    pr_code = fetch_pr_files(pr["url"], token)
+    info = fetch_pr_info(pr["owner"], pr["repo"], pr["number"], token)
 
-    return run_and_save(db, {**pr, "source": "pr"}, pr_code)
+    pr_code, filenames = fetch_pr_diff(pr["url"], token)
+
+    return run_and_save(db, {**pr, **info, "source": "pr", "filenames": filenames}, pr_code)
 
 
 @router.post("/predict/branch")
@@ -152,6 +173,12 @@ def analyze_branch(
         "source": "branch",
         "branch": data.branch,
         "base_branch": base,
+        "title": f"{data.branch} → {base}",
+        "author": compare["author"],
+        "files_changed": compare["files_changed"],
+        "additions": compare["additions"],
+        "deletions": compare["deletions"],
+        "filenames": [f.get("filename", "") for f in compare["files"]],
     }
 
     return run_and_save(db, target, compare["diff"])

@@ -100,23 +100,30 @@ def test_pr_files_are_paginated_beyond_30(github):
 
 
 def test_predict_forwards_user_token(client, github, monkeypatch):
-    monkeypatch.setattr(analyze_module, "fetch_pr_files", gh.fetch_pr_files)
+    monkeypatch.setattr(analyze_module, "fetch_pr_diff", gh.fetch_pr_diff)
+    monkeypatch.setattr(analyze_module, "fetch_pr_info", gh.fetch_pr_info)
+    github.add("/repos/acme/api/pulls/5", {"title": "Drop auth", "user": {"login": "eve"}, "changed_files": 1, "additions": 0, "deletions": 1})
     github.add("/repos/acme/api/pulls/5/files", [{"patch": "- verifyToken(user)"}])
 
     res = client.post("/predict", json={"pr_url": "https://github.com/acme/api/pull/5"}, headers={"X-GitHub-Token": "ghp_user"})
-    assert res.status_code == 200 and res.json()["source"] == "pr"
-    assert github.calls[-1]["headers"]["Authorization"] == "Bearer ghp_user"
+    body = res.json()
+    assert res.status_code == 200 and body["source"] == "pr"
+    assert body["title"] == "Drop auth" and body["author"] == "eve" and body["deletions"] == 1
+    assert all(c["headers"]["Authorization"] == "Bearer ghp_user" for c in github.calls)
 
 
 def test_predict_empty_diff_returns_422(client, monkeypatch):
-    monkeypatch.setattr(analyze_module, "fetch_pr_files", lambda url, token=None: "")
+    monkeypatch.setattr(analyze_module, "fetch_pr_diff", lambda url, token=None: ("", []))
     res = client.post("/predict", json={"pr_url": "https://github.com/acme/api/pull/5"})
     assert res.status_code == 422
 
 
 def test_branch_analysis_default_base_and_history(client, github):
     github.add("/repos/acme/api", REPO)
-    github.add("/repos/acme/api/compare/main...feature/login", {"files": [{"patch": "- auth()"}], "ahead_by": 2})
+    github.add("/repos/acme/api/compare/main...feature/login", {
+        "files": [{"filename": "auth.py", "patch": "- auth()", "additions": 0, "deletions": 1}],
+        "ahead_by": 2, "commits": [{"author": {"login": "eve"}}],
+    })
 
     res = client.post("/predict/branch", json={"repo": "acme/api", "branch": "feature/login"})
     assert res.status_code == 200
@@ -124,6 +131,8 @@ def test_branch_analysis_default_base_and_history(client, github):
     assert body["source"] == "branch" and body["branch"] == "feature/login" and body["base_branch"] == "main"
     assert body["pr_number"] is None and body["saved"] is True
     assert body["pr_url"] == "https://github.com/acme/api/compare/main...feature/login"
+    assert body["title"] == "feature/login → main" and body["author"] == "eve"
+    assert body["files_changed"] == 1 and body["deletions"] == 1
 
     history = client.get("/history").json()
     assert history[0]["source"] == "branch"
@@ -162,4 +171,22 @@ def test_legacy_table_is_stamped_and_upgraded():
     assert {"source", "branch", "base_branch"} <= columns
     with engine.connect() as conn:
         assert conn.execute(text("SELECT source FROM pr_analyses")).scalar() == "pr"  # old row kept
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
+    assert {"title", "author", "feedback"} <= columns
+
+
+def test_pull_files_and_compare_files(client, github):
+    big = "+" + "x" * 25000
+    github.add("/repos/acme/api/pulls/3/files", [
+        {"filename": "a.py", "status": "modified", "additions": 1, "deletions": 0, "patch": "+a"},
+        {"filename": "big.py", "status": "added", "additions": 1, "deletions": 0, "patch": big},
+        {"filename": "img.png", "status": "added"},
+    ])
+    files = client.get("/github/repos/acme/api/pulls/3/files").json()
+    assert [f["filename"] for f in files] == ["a.py", "big.py", "img.png"]
+    assert files[1]["patch_truncated"] is True and len(files[1]["patch"]) == 20000
+    assert files[2]["patch"] is None
+
+    github.add("/repos/acme/api/compare/main...dev", {"files": [{"filename": "b.py", "patch": "-b", "additions": 0, "deletions": 1}]})
+    cmp = client.get("/github/repos/acme/api/compare", params={"base": "main", "head": "dev"}).json()
+    assert cmp[0]["filename"] == "b.py" and cmp[0]["deletions"] == 1

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import StatsCard from "../components/StatsCard"
 import PRTable from "../components/PRTable"
 import RiskPieChart from "../charts/RiskPieChart"
@@ -7,9 +7,8 @@ import AISuggestions from "../components/AISuggestions"
 import ActivityFeed from "../components/ActivityFeed"
 import TerminalLogs from "../components/TerminalLogs"
 import PRAnalyzer from "../components/PRAnalyzer"
+import { useApp } from "../context/AppContext"
 import {
-  fetchHistory,
-  upsertRecord,
   computeStats,
   buildPieData,
   buildWeeklyData,
@@ -17,37 +16,11 @@ import {
 } from "../utils/analysisHistory"
 
 const Dashboard = () => {
-  const [history, setHistory] = useState([])
-  const [historyError, setHistoryError] = useState("")
-
-  useEffect(() => {
-    let cancelled = false
-
-    fetchHistory()
-      .then((records) => {
-        // Keep anything analyzed while the request was in flight.
-        if (!cancelled) setHistory((prev) => records.reduce(
-          (acc, record) => acc.some((r) => r.id === record.id) ? acc : [...acc, record],
-          prev,
-        ))
-      })
-      .catch((err) => {
-        console.error(err)
-        if (!cancelled) setHistoryError("Could not load analysis history from the server.")
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const handleAnalysisComplete = (record) => {
-    setHistory((prev) => upsertRecord(prev, record))
-  }
+  const { latest: history, runs, addRun, historyError, historyWaiting } = useApp()
 
   const stats = useMemo(() => computeStats(history), [history])
   const pieData = useMemo(() => buildPieData(stats), [stats])
-  const weeklyData = useMemo(() => buildWeeklyData(history), [history])
+  const weeklyData = useMemo(() => buildWeeklyData(runs), [runs])
 
   const shareText = (count) =>
     stats.total === 0
@@ -69,10 +42,10 @@ const Dashboard = () => {
           Monitor pull request vulnerabilities and AI risk analysis
         </p>
 
-        <PRAnalyzer onAnalysisComplete={handleAnalysisComplete} />
+        <PRAnalyzer onAnalysisComplete={addRun} />
 
         {historyError && (
-          <p className="text-red-400 text-sm">
+          <p className={`${historyWaiting ? "text-yellow-400" : "text-red-400"} text-sm`}>
             {historyError}
           </p>
         )}
@@ -142,13 +115,13 @@ const Dashboard = () => {
         <WeeklyActivityChart data={weeklyData} />
 
       </div>
-         <ActivityFeed />       
+      <ActivityFeed runs={runs} />
       {/* i might remove it later at the end of project if i donot like the Dashboard , it donot provide much info and just consume space */}
-       
-      <TerminalLogs />
+
+      <TerminalLogs runs={runs} />
 
       {/* AI Suggestions */}
-      <AISuggestions />
+      <AISuggestions records={history} runs={runs} />
 
     </div>
   )
