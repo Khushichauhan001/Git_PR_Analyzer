@@ -1,0 +1,10 @@
+# Web API, database and GitHub client (no ML). Used directly by CI.
+fastapi
+uvicorn
+pydantic
+python-multipart
+python-dotenv
+requests
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+alembic

@@ -11,56 +11,18 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
-  ChevronDown,
-  ChevronRight,
+  MessageSquare,
 } from "lucide-react"
 import api, { errorMessage } from "../api/client"
 import useApiGet from "../hooks/useApiGet"
 import SeverityBadge from "../components/SeverityBadge"
 import RiskBreakdown from "../components/RiskBreakdown"
+import FileDiff from "../components/FileDiff"
 import { useApp } from "../context/AppContext"
 import { displayTitle, fromApi, repoLabel, targetLabel, timeAgo } from "../utils/analysisHistory"
-import { SEVERITIES, SEVERITY_COLORS } from "../utils/riskMapping"
+import { flaggedLines, SEVERITIES, SEVERITY_COLORS } from "../utils/riskMapping"
 
 const card = "bg-[#111827] border border-gray-800 rounded-3xl p-6"
-
-const lineColor = (line) =>
-  line.startsWith("+") ? "text-green-400 bg-green-500/5"
-  : line.startsWith("-") ? "text-red-400 bg-red-500/5"
-  : line.startsWith("@@") ? "text-blue-400"
-  : "text-gray-400"
-
-const FileDiff = ({ file }) => {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="border border-gray-800 rounded-2xl overflow-hidden">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-3 px-4 py-3 bg-[#0B0F19] hover:bg-[#0f1424] text-left"
-      >
-        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        <span className="font-mono text-sm break-all flex-1">{file.filename}</span>
-        <span className="text-xs text-gray-500">{file.status}</span>
-        <span className="text-xs text-green-400">+{file.additions}</span>
-        <span className="text-xs text-red-400">−{file.deletions}</span>
-      </button>
-      {open && (
-        <div className="overflow-x-auto bg-[#0B0F19] border-t border-gray-800">
-          {file.patch ? (
-            <pre className="text-xs font-mono p-3 min-w-fit">
-              {file.patch.split("\n").map((line, i) => (
-                <div key={i} className={`px-2 whitespace-pre ${lineColor(line)}`}>{line || " "}</div>
-              ))}
-              {file.patch_truncated && <div className="px-2 text-gray-500">… diff truncated</div>}
-            </pre>
-          ) : (
-            <p className="p-4 text-sm text-gray-500">No text diff (binary or too large).</p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 const PRDetails = () => {
   const { id } = useParams()
@@ -73,6 +35,7 @@ const PRDetails = () => {
 
   const [busy, setBusy] = useState("")
   const [actionError, setActionError] = useState("")
+  const [commentUrl, setCommentUrl] = useState(null)
 
   const filesUrl = !record
     ? null
@@ -103,6 +66,7 @@ const PRDetails = () => {
     )
   }
 
+  const flagged = flaggedLines(record.scanFindings)
   const otherRuns = runs.filter((r) => r.id === record.id && r.analysisId)
 
   const run = async (name, fn) => {
@@ -138,6 +102,12 @@ const PRDetails = () => {
       const fresh = fromApi(res.data)
       addRun(fresh)
       if (fresh.analysisId) navigate(`/pull-requests/${fresh.analysisId}`)
+    })
+
+  const postComment = () =>
+    run("comment", async () => {
+      const res = await api.post(`/history/${record.analysisId}/github-comment`)
+      setCommentUrl(res.data.url)
     })
 
   const remove = () => {
@@ -183,6 +153,12 @@ const PRDetails = () => {
           <a href={record.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1F2937] hover:bg-[#374151]">
             <ExternalLink size={16} /> GitHub
           </a>
+          {record.source === "pr" && (
+            <button onClick={postComment} disabled={!!busy} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1F2937] hover:bg-[#374151] disabled:opacity-50">
+              {busy === "comment" ? <LoaderCircle size={16} className="animate-spin" /> : <MessageSquare size={16} />}
+              {busy === "comment" ? "Posting..." : "Post to GitHub"}
+            </button>
+          )}
           <button onClick={reanalyze} disabled={!!busy} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50">
             {busy === "reanalyze" ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={16} />}
             {busy === "reanalyze" ? "Analyzing..." : "Re-analyze"}
@@ -194,6 +170,12 @@ const PRDetails = () => {
       </div>
 
       {actionError && <p className="text-red-400">{actionError}</p>}
+      {commentUrl && (
+        <p className="text-green-400">
+          Report posted on the pull request.{" "}
+          <a href={commentUrl} target="_blank" rel="noreferrer" className="underline">View comment</a>
+        </p>
+      )}
 
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
@@ -314,7 +296,7 @@ const PRDetails = () => {
         {files.error && <p className="text-red-400 text-sm">{files.error}</p>}
         {files.data?.length === 0 && <p className="text-gray-400">No changed files.</p>}
         <div className="space-y-2">
-          {files.data?.map((file) => <FileDiff key={file.filename} file={file} />)}
+          {files.data?.map((file) => <FileDiff key={file.filename} file={file} flagged={flagged} />)}
         </div>
         <p className="text-xs text-gray-500 mt-4">Shows the current state on GitHub, which may differ from when this analysis ran.</p>
       </div>

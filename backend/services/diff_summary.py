@@ -8,7 +8,7 @@ lines and produces sentences in the same style as the training inputs.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # (key, which lines to scan, regex, sentence for the model, short finding text)
 # Ordered roughly by severity: the first match becomes the model input.
@@ -82,6 +82,7 @@ class Finding:
     key: str
     sentence: str
     text: str
+    lines: list[str] = field(default_factory=list)  # matched diff lines, e.g. "+API_KEY = '...'"
 
     @property
     def severity(self) -> str:
@@ -105,21 +106,24 @@ def _is_code(line: str) -> bool:
     return bool(stripped) and not stripped.startswith(("#", "//", "*", "/*"))
 
 
+MAX_LINES_PER_FINDING = 10
+
+
 def find_security_signals(diff: str, max_findings: int = len(RULES)) -> list[Finding]:
     lines = [(side, line) for side, line in _changed_lines(diff) if _is_code(line)]
     findings = []
 
     for key, side, regex, sentence, text in COMPILED:
-        matches = sum(1 for s, line in lines if s == side and regex.search(line))
-        if not matches:
+        matched = [side + line for s, line in lines if s == side and regex.search(line)]
+        if not matched:
             continue
         if side == "-":
             # A "removal" only counts if it isn't replaced by an equivalent
             # added line (e.g. an auth header rewritten in a refactor).
             readded = sum(1 for s, line in lines if s == "+" and regex.search(line))
-            if readded >= matches:
+            if readded >= len(matched):
                 continue
-        findings.append(Finding(key, sentence, text))
+        findings.append(Finding(key, sentence, text, matched[:MAX_LINES_PER_FINDING]))
         if len(findings) >= max_findings:
             break
 

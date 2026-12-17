@@ -1,14 +1,7 @@
-fastapi
-uvicorn
+# Full backend: API + CodeBERT classifier + Phi-2 LoRA explainer.
+-r requirements-api.txt
 transformers
 torch
 sentencepiece
 accelerate
-pydantic
-python-multipart
-python-dotenv
-requestssqlalchemy>=2.0
-psycopg[binary]>=3.2
-pytest
-httpx
-alembic
+peft

@@ -27,7 +27,7 @@ def pull(number, head, base="main", merged=False):
 @pytest.fixture
 def github(monkeypatch):
     fake = FakeGitHub()
-    monkeypatch.setattr(gh.requests, "get", fake.get)
+    monkeypatch.setattr(gh.requests, "request", fake.request)
     monkeypatch.setattr(gh, "GITHUB_TOKEN", None)
     import routes.github as routes_github
     monkeypatch.setattr(routes_github, "GITHUB_TOKEN", None)

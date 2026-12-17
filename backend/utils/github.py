@@ -63,11 +63,17 @@ def _headers(token=None):
 
 
 def github_get(path, token=None, params=None):
+    return github_request("GET", path, token, params=params)
+
+
+def github_request(method, path, token=None, params=None, json=None):
     try:
-        response = requests.get(
+        response = requests.request(
+            method,
             GITHUB_API + path,
             headers=_headers(token),
             params=params,
+            json=json,
             timeout=REQUEST_TIMEOUT,
         )
     except requests.RequestException as exc:

@@ -21,3 +21,7 @@ export const SEVERITY_SOURCE_TEXT = {
   codebert: "CodeBERT prediction",
   file_types: "Docs / styling only",
 }
+
+// Map of exact diff line ("+code" / "-code") -> the scan finding that flagged it.
+export const flaggedLines = (findings) =>
+  new Map(findings.flatMap((f) => (f.lines ?? []).map((line) => [line, f])))

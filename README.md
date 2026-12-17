@@ -1,343 +1,146 @@
-# AI-Powered GitHub Pull Request Risk Analyzer
+# RiskAI: GitHub Pull Request Risk Analyzer
 
-## Overview
+![CI](https://github.com/Khushichauhan001/Git_PR_Analyzer/actions/workflows/ci.yml/badge.svg)
 
-AI-Powered GitHub Pull Request Risk Analyzer is an intelligent system that automatically analyzes GitHub Pull Requests (PRs) and predicts potential risks before code is merged.
+RiskAI connects to any GitHub repository, analyzes a pull request (or a whole branch) and tells you **how risky it is to merge**, **why**, and **which exact lines** caused it. It can then post that report as a comment on the PR.
 
-The system uses two fine-tuned AI models:
+It combines three signals:
 
-1. **Classification Model**
-
-   * Predicts the risk level of a Pull Request.
-   * Categories:
-
-     * Low Risk
-     * Medium Risk
-     * High Risk
-
-2. **Instruction Model (Fine-Tuned Phi-2)**
-
-   * Generates detailed explanations.
-   * Provides reasoning behind the prediction.
-   * Suggests improvements and best practices.
-
-This helps developers and reviewers identify risky code changes early and improve code quality.
+| Component | What it does |
+|---|---|
+| **CodeBERT** (fine-tuned, 3 classes) | Predicts `low_risk` / `medium_risk` / `high_risk` from the diff |
+| **Rule-based diff scan** | Detects known patterns in changed lines: removed auth, hardcoded secrets, SQL injection, XSS, shell/eval, disabled TLS, open CORS, debug mode, file uploads |
+| **Phi-2 + LoRA** (fine-tuned) | Writes a human-readable security explanation |
 
 ---
 
-# Problem Statement
+## Features
 
-In large software projects, reviewing Pull Requests manually is time-consuming.
+- **Connect GitHub** with a personal access token: browse or search repos, switch branches, list PRs.
+- **Analyze a PR or a branch** against its base. Every run is stored in PostgreSQL, with re-analysis history.
+- **Combined risk decision**: the final severity is the higher of CodeBERT and the diff scan. Docs/CSS-only changes are Safe. Both raw signals stay visible.
+- **Risky-line highlighting**: the diff viewer marks the lines that triggered each finding.
+- **Post to GitHub**: publishes the report as a PR comment, updating its own previous comment instead of adding duplicates.
+- **Dashboard, Analytics, Vulnerabilities**: severity trends, per-repo breakdown, confidence distribution, and model accuracy from reviewer feedback (confusion matrix).
+- **CI**: backend tests (against a real PostgreSQL) plus frontend lint and build on every push.
 
-Challenges include:
-
-* Large code changes
-* Missing code reviews
-* Security vulnerabilities
-* Performance issues
-* Merge conflicts
-* Inconsistent coding practices
-
-This project automates the initial review process using Artificial Intelligence.
-
----
-
-# Features
-
-### PR Risk Classification
-
-Predicts whether a Pull Request is:
-
-* Low Risk
-* Medium Risk
-* High Risk
-
-### AI-Based Review Comments
-
-Generates:
-
-* Risk explanation
-* Code review suggestions
-* Improvement recommendations
-
-### Fast Analysis
-
-Provides results within seconds.
-
-### REST API Support
-
-Backend exposes APIs for integration with:
-
-* GitHub
-* CI/CD Pipelines
-* Internal Developer Tools
-
----
-
-# Architecture
+## How a PR is analyzed
 
 ```text
-                    +--------------------+
-                    |   GitHub PR Data   |
-                    +---------+----------+
-                              |
-                              v
-                    +--------------------+
-                    |     FastAPI API    |
-                    +---------+----------+
-                              |
-          -----------------------------------------
-          |                                       |
-          v                                       v
-
-+--------------------+             +----------------------+
-| Classification     |             | Instruction Model    |
-| Model              |             | Fine-Tuned Phi-2     |
-|                    |             |                      |
-| Predict Risk Level |             | Generate Explanation |
-+---------+----------+             +----------+-----------+
-          |                                   |
-          -------------------------------------
-                              |
-                              v
-                    +--------------------+
-                    | Final AI Response  |
-                    +---------+----------+
-                              |
-                              v
-                    +--------------------+
-                    | React Frontend     |
-                    +--------------------+
+GitHub PR / branch ──► fetch diff (GitHub REST API)
+                           │
+         ┌─────────────────┼────────────────────┐
+         ▼                 ▼                    ▼
+     CodeBERT        Diff scan (rules)      Phi-2 + LoRA
+   risk label +     findings + exact       explanation (only for
+    confidence       matched lines          inputs it was trained on)
+         └────────┬────────┘                    │
+                  ▼                             │
+   Final severity = max(CodeBERT, scan)         │
+   docs/CSS only → Safe                         │
+                  └──────────────┬──────────────┘
+                                 ▼
+                 PostgreSQL ──► React dashboard ──► optional PR comment
 ```
 
----
+### Why combine a model with rules?
 
-# Models Used
+During testing, CodeBERT rated a hardcoded API key as **low risk (99%)** and never predicted `high_risk`. Its training data was imbalanced. Rather than hide this, RiskAI:
 
-## 1. Classification Model
+1. takes the higher of the model's severity and the rule-based scan's severity (the approach production security tools use),
+2. stores CodeBERT's raw label and confidence separately, so model accuracy can still be measured,
+3. uses Phi-2 only where its fine-tuning data applies (it learned around 56 distinct answers, mostly security risks). Its answer must match the detected finding's topic; otherwise a factual scan-based explanation is shown. The UI labels which source wrote each explanation.
 
+## Tech stack
 
-### Base Model
+| Layer | Tools |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS, Axios, Recharts, React Router |
+| Backend | FastAPI, SQLAlchemy 2, Alembic, psycopg 3 |
+| ML | PyTorch, Hugging Face Transformers, PEFT (LoRA) |
+| Data | PostgreSQL 17 (Docker) |
+| Quality | pytest, ESLint, GitHub Actions |
 
-CodeBERT Model
+## Getting started
 
-### Purpose
-
-Predict PR risk level.
-
-### Input
-
-* PR title
-* PR description
-* Changed files
-* Code diff
-
-### Output
-
-* Low Risk
-* Medium Risk
-* High Risk
-
-### Fine-Tuning
-
-The model was fine-tuned using Pull Request datasets containing:
-
-* PR descriptions
-* Code changes
-* Risk labels
-
-### Training Objective
-
-Multi-class classification.
-
----
-
-## 2. Instruction Model
-
-### Base Model
-
-Phi-2
-
-### Purpose
-
-Generate human-readable review comments.
-
-### Fine-Tuning Tasks
-
-* PR explanation generation
-* Risk reasoning
-* Improvement suggestions
-* Review recommendations
-
-### Output Example
-
-Risk Level: High
-
-Reason:
-The Pull Request modifies authentication logic and database access layers simultaneously.
-
-Suggestions:
-
-1. Add additional testing.
-2. Validate user permissions.
-3. Perform security review before merging.
-
----
-
-# Tech Stack
-
-## Frontend
-
-* React.js
-* JavaScript
-* Axios 
-* Tailwind CSS
-
-## Backend
-
-* FastAPI
-* Python
-* Uvicorn
-
-## Machine Learning
-
-* Transformers
-* Hugging Face
-* PEFT (LoRA)
-* PyTorch
-
-## Deployment
-
-* Hugging Face Models
-* FastAPI Server
-* Render / Railway / Cloud Deployment
-
----
-
-# Project Workflow
-
-### Step 1
-
-User submits:
-
-* PR title
-* PR description
-* Code diff
-
-### Step 2
-
-Backend receives the request.
-
-### Step 3
-
-Classification model predicts risk level.
-
-### Step 4
-
-Prediction is passed to the instruction model.
-
-### Step 5
-
-Instruction model generates:
-
-* Explanation
-* Recommendations
-* Review comments
-
-### Step 6
-
-Combined response is returned to frontend.
-
----
-
-# Future Improvements
-
-* GitHub OAuth Integration
-* Automatic PR Fetching
-* Security Vulnerability Detection
-* Code Smell Detection
-* CI/CD Integration
-* Multi-Language Support
-* LLM-Based Deep Code Review
-
----
-
-# Installation
-
-## Clone Repository
+**Requirements:** Python 3.12, Node 20, Docker.
 
 ```bash
-git clone https://github.com/your-username/github-pr-analyzer.git
-```
+# 1. Database
+docker compose up -d                         # PostgreSQL on localhost:5433
 
-## Backend Setup
-
-```bash
+# 2. Backend
 cd backend
-
+python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env                         # optional: GITHUB_TOKEN fallback
+uvicorn app:app --reload                     # http://127.0.0.1:8000
 
-uvicorn app:app --reload
+# 3. Frontend
+cd frontend
+npm install
+npm run dev                                  # http://localhost:5173
 ```
 
-## Frontend Setup
+Database migrations run automatically on startup. The models load in the background; `GET /` reports `"models_ready": true` once they are loaded.
+
+> **Model weights** (`*.safetensors`, `*.bin`) are not committed. Place the fine-tuned CodeBERT model in `backend/models/my_codebert_model/` and the Phi-2 LoRA adapter in `backend/models/phi2-pr-explainer/`.
+
+**GitHub token:** click *Connect GitHub* in the app and paste a fine-grained token. Read access is enough for analysis; *Pull requests: write* is needed for *Post to GitHub*.
+
+## Tests
 
 ```bash
-cd frontend
-
-npm install
-
-npm run dev
+cd backend && pip install -r requirements-dev.txt && pytest -q
+cd frontend && npm run lint && npm run build
 ```
 
----
+Backend tests stub the ML models, so they run in seconds without a GPU, against a separate `riskai_test` database.
 
-# Project Structure
+## Demo repository
+
+`demo/create_demo_repo.sh` builds a small Flask app with 7 branches whose correct result is known in advance: hardcoded secret, SQL injection, removed auth and XSS (Critical), debug mode (Medium), README and CSS (Safe). See [demo/README.md](demo/README.md).
+
+## API overview
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/predict` | Analyze a PR URL |
+| `POST` | `/predict/branch` | Analyze a branch against a base |
+| `GET` | `/history`, `/history/{id}` | Stored analyses |
+| `PUT` | `/history/{id}/feedback` | Reviewer's correct severity |
+| `POST` | `/history/{id}/github-comment` | Post or update the report on the PR |
+| `GET` | `/github/repos`, `/branches`, `/pulls`, `/compare` | GitHub browsing |
+
+Interactive docs: http://127.0.0.1:8000/docs
+
+## Project structure
 
 ```text
-Git_PR_Analyzer/
-│
-├── ai-models/
-│
-├── backend/
-│   ├── models/
-│   ├── routes/
-│   ├── services/
-│   ├── utils/
-│   ├── app.py
-│   ├── main.py
-│   ├── predict.py
-│   └── requirements.txt
-│
-├── datasets/
-│
-├── docs/
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   ├── package.json
-│   ├── vite.config.js
-│   └── index.html
-│
-├── instruction_model/
-│   ├── adapters/
-│   ├── dataset/
-│   ├── inference/
-│   ├── notebooks/
-│   └── training/
-│
-├── .env
-├── .gitignore
-├── docker-compose.yml
-└── README.md
+backend/
+  app.py                 FastAPI app, startup (migrations, background model loading)
+  routes/                analyze, history, github endpoints
+  services/              classifier (CodeBERT), explanation (Phi-2), diff_summary (scan),
+                         risk (combined severity), pr_comment, history
+  db/, migrations/       SQLAlchemy models and Alembic migrations
+  utils/github.py        GitHub REST client
+  tests/                 pytest suite
+frontend/src/
+  pages/                 Dashboard, Repositories, PullRequests, PRDetails, Vulnerabilities, Analytics
+  components/            UI components (FileDiff, RiskBreakdown, GitHub workspace, ...)
+  context/, hooks/, utils/, api/
+instruction_model/       Phi-2 fine-tuning dataset, notebooks and adapters
+demo/                    Demo repository generator
+.github/workflows/ci.yml
 ```
----
 
-# Author
+## Limitations and next steps
 
-Khushi Chuhan
+- Retrain CodeBERT and Phi-2 on a larger, balanced dataset of real PRs; reviewer feedback collected in the app can serve as new labels.
+- Analyze PRs automatically through a GitHub webhook or GitHub App.
+- Deploy with GPU inference (Phi-2 needs a GPU for fast responses).
+- Add user accounts so several people can share one instance.
 
-Full Stack Developer | AI/ML Enthusiast
+## Author
 
-Focused on building AI-powered developer productivity tools and intelligent software engineering solutions.
+**Khushi Chauhan**: Full Stack Developer | AI/ML Enthusiast

@@ -4,6 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from db.database import get_db
+from routes.github import github_token
+from services.pr_comment import publish_comment
+import utils.github as gh
 from services.history import (
     AnalysisOut,
     FeedbackIn,
@@ -40,6 +43,27 @@ def remove_analysis(analysis_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Analysis not found")
     return Response(status_code=204)
 
+
+@router.post("/{analysis_id}/github-comment")
+def post_github_comment(
+    analysis_id: int,
+    db: Session = Depends(get_db),
+    token: Optional[str] = Depends(github_token),
+):
+    """Post (or update) this analysis as a comment on its GitHub pull request."""
+    record = get_analysis(db, analysis_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+    if record.source != "pr":
+        raise HTTPException(status_code=422, detail="Only pull request analyses can be posted to GitHub.")
+    if not (token or gh.GITHUB_TOKEN):
+        raise HTTPException(status_code=401, detail="Connect GitHub with a token to post comments.")
+    try:
+        return publish_comment(AnalysisOut.model_validate(record), token)
+    except gh.GitHubError as exc:
+        if exc.status_code in (403, 404):
+            exc.message = "Your GitHub token can't comment on this PR. It needs 'Pull requests: write' access to the repo."
+        raise
 
 
 @router.put("/{analysis_id}/feedback", response_model=AnalysisOut)
