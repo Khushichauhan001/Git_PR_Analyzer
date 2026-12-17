@@ -1,5 +1,6 @@
 import SeverityBadge from "./SeverityBadge"
-import { timeAgo } from "../utils/analysisHistory"
+import { Link } from "react-router-dom"
+import { timeAgo, displayTitle, repoLabel, targetLabel } from "../utils/analysisHistory"
 
 const PRTable = ({ analyses = [], limit = 10 }) => {
   const rows = analyses.slice(0, limit)
@@ -33,19 +34,20 @@ const PRTable = ({ analyses = [], limit = 10 }) => {
                   className="border-b border-gray-900"
                 >
                   <td className="py-4">
-                    <a
-                      href={pr.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:text-blue-400"
-                    >
-                      {pr.repo ? `${pr.owner}/${pr.repo}` : pr.url}
-                      {pr.source === "branch" ? (
-                        <span className="text-gray-500"> {pr.branch} → {pr.baseBranch}</span>
-                      ) : pr.number && (
-                        <span className="text-gray-500"> #{pr.number}</span>
-                      )}
-                    </a>
+                    {pr.analysisId ? (
+                      <Link to={`/pull-requests/${pr.analysisId}`} className="hover:text-blue-400">
+                        {displayTitle(pr)}
+                      </Link>
+                    ) : (
+                      <a href={pr.url} target="_blank" rel="noreferrer" className="hover:text-blue-400">
+                        {displayTitle(pr)}
+                      </a>
+                    )}
+                    {pr.title && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        {repoLabel(pr)} {targetLabel(pr)}
+                      </p>
+                    )}
                   </td>
 
                   <td className="py-4">

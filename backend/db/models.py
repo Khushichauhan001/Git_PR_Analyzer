@@ -35,6 +35,19 @@ class PRAnalysis(Base):
     severity: Mapped[str] = mapped_column(String(16), index=True)  # Safe / Medium / Critical
     confidence: Mapped[float] = mapped_column(Float)
     explanation: Mapped[str] = mapped_column(Text, default="")
+    # "phi2" = fine-tuned Phi-2, "scan" = written from the automated diff scan
+    explanation_source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+
+    # PR / branch metadata captured at analysis time
+    title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    author: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    files_changed: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    additions: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    deletions: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+    # Reviewer feedback: the severity a human says is correct (for FP/FN tracking)
+    feedback: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    feedback_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True

@@ -171,18 +171,25 @@ import Analytics from "./pages/Analytics";
 import PullRequests from "./pages/PullRequests";
 import Vulnerabilities from "./pages/Vulnerabilities";
 import Repositories from "./pages/Repositories";
+import RepositoryDetails from "./pages/RepositoryDetails";
+import PRDetails from "./pages/PRDetails";
+import { AppProvider } from "./context/AppContext";
 
 function App() {
   return (
+    <AppProvider>
     <MainLayout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/pull-requests" element={<PullRequests />} />
         <Route path="/vulnerabilities" element={<Vulnerabilities />} />
+        <Route path="/pull-requests/:id" element={<PRDetails />} />
         <Route path="/repositories" element={<Repositories />} />
+        <Route path="/repositories/:owner/:repo" element={<RepositoryDetails />} />
       </Routes>
     </MainLayout>
+    </AppProvider>
   );
 }
 

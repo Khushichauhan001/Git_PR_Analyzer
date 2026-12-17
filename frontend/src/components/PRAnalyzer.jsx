@@ -1,5 +1,6 @@
 import { useState } from "react";
 import api from "../api/client";
+import { Link } from "react-router-dom";
 import SeverityBadge from "./SeverityBadge";
 import { fromApi, parsePrUrl } from "../utils/analysisHistory";
 
@@ -120,6 +121,12 @@ const handleAnalyze = async () => {
       <div className="bg-[#111827] rounded-xl p-4 whitespace-pre-wrap">
         {result.explanation}
       </div>
+
+      {result.analysisId && (
+        <Link to={`/pull-requests/${result.analysisId}`} className="inline-block text-blue-400 hover:underline">
+          View full details →
+        </Link>
+      )}
 
       {!result.saved && (
         <p className="text-yellow-400 text-sm">

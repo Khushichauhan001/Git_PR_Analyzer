@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import SeverityBadge from "../SeverityBadge"
 
 // Compact result for one analysis (record shape from utils/analysisHistory.fromApi).
@@ -15,14 +16,21 @@ const AnalysisResult = ({ record }) => {
         {!record.saved && (
           <span className="text-yellow-400">Not saved to history</span>
         )}
-        {record.explanation && (
-          <button
-            onClick={() => setOpen((o) => !o)}
-            className="text-blue-400 hover:underline ml-auto"
-          >
-            {open ? "Hide explanation" : "Show explanation"}
-          </button>
-        )}
+        <div className="flex items-center gap-4 ml-auto">
+          {record.explanation && (
+            <button
+              onClick={() => setOpen((o) => !o)}
+              className="text-blue-400 hover:underline"
+            >
+              {open ? "Hide explanation" : "Show explanation"}
+            </button>
+          )}
+          {record.analysisId && (
+            <Link to={`/pull-requests/${record.analysisId}`} className="text-blue-400 hover:underline">
+              View details
+            </Link>
+          )}
+        </div>
       </div>
 
       {open && (

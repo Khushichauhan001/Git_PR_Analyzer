@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
@@ -33,7 +33,20 @@ class AnalysisOut(BaseModel):
     severity: str
     confidence: float
     explanation: str
+    explanation_source: Optional[str] = None
+    title: Optional[str] = None
+    author: Optional[str] = None
+    files_changed: Optional[int] = None
+    additions: Optional[int] = None
+    deletions: Optional[int] = None
+    feedback: Optional[str] = None
+    feedback_at: Optional[datetime] = None
     created_at: datetime
+
+
+class FeedbackIn(BaseModel):
+    # The correct severity according to a reviewer; null clears feedback.
+    actual_severity: Optional[Literal["Critical", "Medium", "Safe"]] = None
 
 
 def save_analysis(db: Session, pr: dict, classification: dict, explanation: str) -> PRAnalysis:
@@ -46,10 +59,16 @@ def save_analysis(db: Session, pr: dict, classification: dict, explanation: str)
         source=pr.get("source", "pr"),
         branch=pr.get("branch"),
         base_branch=pr.get("base_branch"),
+        title=pr.get("title"),
+        author=pr.get("author"),
+        files_changed=pr.get("files_changed"),
+        additions=pr.get("additions"),
+        deletions=pr.get("deletions"),
         label=classification["label"],
         severity=map_severity(classification["label"]),
         confidence=classification["confidence"],
         explanation=explanation or "",
+        explanation_source=pr.get("explanation_source"),
     )
     db.add(record)
     db.commit()
@@ -88,3 +107,14 @@ def delete_analysis(db: Session, analysis_id: int) -> bool:
     db.delete(record)
     db.commit()
     return True
+
+
+def set_feedback(db: Session, analysis_id: int, actual_severity: Optional[str]) -> Optional[PRAnalysis]:
+    record = db.get(PRAnalysis, analysis_id)
+    if record is None:
+        return None
+    record.feedback = actual_severity
+    record.feedback_at = datetime.now(timezone.utc) if actual_severity else None
+    db.commit()
+    db.refresh(record)
+    return record

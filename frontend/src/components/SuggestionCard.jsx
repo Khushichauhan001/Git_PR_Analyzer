@@ -1,7 +1,12 @@
+import { Link } from "react-router-dom"
+
 const SuggestionCard = ({
   type,
+  title,
   message,
   fix,
+  tag = "AI Generated",
+  link,
 }) => {
   const borderColor =
     type === "Critical"
@@ -25,11 +30,11 @@ const SuggestionCard = ({
     >
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-xl font-semibold">
-          {type} Alert
+          {title ?? `${type} Alert`}
         </h3>
 
-        <span className="text-sm text-gray-400">
-          AI Generated
+        <span className="text-sm text-gray-400 shrink-0 ml-3">
+          {tag}
         </span>
       </div>
 
@@ -40,6 +45,12 @@ const SuggestionCard = ({
       <div className="bg-[#1F2937] rounded-lg p-3 text-sm text-blue-300">
         Suggested Fix: {fix}
       </div>
+
+      {link && (
+        <Link to={link} className="inline-block mt-3 text-sm text-blue-400 hover:underline">
+          View details →
+        </Link>
+      )}
     </div>
   )
 }

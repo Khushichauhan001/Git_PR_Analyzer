@@ -1,44 +1,37 @@
-const logs = [
-  {
-    type: "info",
-    text: "[INFO] GitHub webhook received",
-  },
+// "14:19:11" for today, "Nov 27 14:19" for older runs.
+const fmtTime = (iso) => {
+  const date = new Date(iso)
+  const time = date.toLocaleTimeString("en-US", { hour12: false })
+  if (date.toDateString() === new Date().toDateString()) return time
+  return `${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ${time.slice(0, 5)}`
+}
 
-  {
-    type: "info",
-    text: "[INFO] Fetching pull request diff...",
-  },
-
-  {
-    type: "ai",
-    text: "[AI] Running CodeBERT classification model",
-  },
-
-  {
-    type: "ai",
-    text: "[AI] Running Phi-2 explanation generation",
-  },
-
-  {
-    type: "success",
-    text: "[SUCCESS] Risk score generated successfully",
-  },
-
-  {
-    type: "danger",
-    text: "[SECURITY] Critical vulnerability detected",
-  },
-
-  {
-    type: "danger",
-    text: "[SECURITY] Authentication middleware removed",
-  },
-
-  {
-    type: "success",
-    text: "[SUCCESS] Deployment protection enabled",
-  },
-]
+// Rebuilds a pipeline log from saved analysis results (oldest first).
+const buildLogs = (runs) =>
+  runs
+    .slice(0, 12)
+    .reverse()
+    .flatMap((run) => {
+      const t = fmtTime(run.analyzedAt)
+      const target =
+        run.source === "branch"
+          ? `${run.owner}/${run.repo} ${run.branch}...${run.baseBranch}`
+          : `${run.owner}/${run.repo}#${run.number}`
+      const size =
+        run.filesChanged != null
+          ? ` (${run.filesChanged} files, +${run.additions ?? 0} -${run.deletions ?? 0})`
+          : ""
+      return [
+        { type: "info", text: `[${t}] [INFO] Fetched diff for ${target}${size}` },
+        { type: "ai", text: `[${t}] [AI] CodeBERT -> ${run.label} (${(run.confidence * 100).toFixed(1)}%)` },
+        { type: "ai", text: `[${t}] [AI] Phi-2 explanation generated` },
+        run.severity === "Critical"
+          ? { type: "danger", text: `[${t}] [SECURITY] Critical risk in ${target}` }
+          : run.severity === "Medium"
+          ? { type: "warn", text: `[${t}] [WARN] Medium risk in ${target}` }
+          : { type: "success", text: `[${t}] [SUCCESS] ${target} looks safe` },
+      ]
+    })
 
 const getColor = (type) => {
   switch (type) {
@@ -53,13 +46,17 @@ const getColor = (type) => {
 
     case "success":
       return "text-green-400"
+    case "warn":
+      return "text-yellow-400"
 
     default:
       return "text-gray-400"
   }
 }
 
-const TerminalLogs = () => {
+const TerminalLogs = ({ runs = [] }) => {
+  const logs = buildLogs(runs)
+
   return (
     <div
       className="
@@ -98,7 +95,7 @@ const TerminalLogs = () => {
           </div>
 
           <h2 className="font-semibold">
-            AI Processing Logs
+            AI Analysis Log
           </h2>
 
         </div>
@@ -112,9 +109,8 @@ const TerminalLogs = () => {
           "
         >
 
-          <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-
-          Running
+          <div className="w-2 h-2 rounded-full bg-green-400" />
+          Last {Math.min(runs.length, 12)} runs
 
         </div>
 
@@ -134,6 +130,10 @@ const TerminalLogs = () => {
           overflow-y-auto
         "
       >
+
+        {logs.length === 0 && (
+          <div className="text-gray-500 px-3 py-2">$ waiting for the first analysis...</div>
+        )}
 
         {logs.map((log, index) => (
           <div

@@ -1,27 +1,13 @@
-import { useState } from "react"
+import { useNavigate } from "react-router-dom"
 import GitHubConnect from "../components/github/GitHubConnect"
 import RepoPicker from "../components/github/RepoPicker"
-import RepoWorkspace from "../components/github/RepoWorkspace"
-import useApiGet from "../hooks/useApiGet"
-import { getGitHubToken, setGitHubToken, clearGitHubToken } from "../utils/githubToken"
+import { useApp } from "../context/AppContext"
 
 const Repositories = () => {
-  const [token, setToken] = useState(getGitHubToken)
-  const [selectedRepo, setSelectedRepo] = useState(null)
+  const navigate = useNavigate()
+  const { token, github, connect, disconnect, activeRepo } = useApp()
 
-  const status = useApiGet("/github/status", {}, token)
-
-  const connect = (newToken) => {
-    setGitHubToken(newToken)
-    setToken(newToken)
-    setSelectedRepo(null)
-  }
-
-  const disconnect = () => {
-    clearGitHubToken()
-    setToken(null)
-    setSelectedRepo(null)
-  }
+  const openRepo = (repo) => navigate(`/repositories/${repo.owner}/${repo.name}`)
 
   return (
     <div className="space-y-6">
@@ -33,9 +19,9 @@ const Repositories = () => {
       </div>
 
       <GitHubConnect
-        status={status.data}
-        statusError={status.error}
-        loading={status.loading}
+        status={github.data}
+        statusError={github.error}
+        loading={github.loading}
         hasUserToken={Boolean(token)}
         onConnect={connect}
         onDisconnect={disconnect}
@@ -43,14 +29,10 @@ const Repositories = () => {
 
       <RepoPicker
         token={token}
-        connected={Boolean(status.data?.connected)}
-        selected={selectedRepo}
-        onSelect={setSelectedRepo}
+        connected={Boolean(github.data?.connected)}
+        selected={activeRepo}
+        onSelect={openRepo}
       />
-
-      {selectedRepo && (
-        <RepoWorkspace key={selectedRepo.full_name} repo={selectedRepo} token={token} />
-      )}
     </div>
   )
 }

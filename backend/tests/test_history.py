@@ -7,9 +7,8 @@ PR = "https://github.com/acme/api/pull/42"
 
 def predict(client, url=PR, label=None, monkeypatch=None):
     if label and monkeypatch:
-        monkeypatch.setattr(
-            analyze_module, "predict_pr", lambda text: {"label": label, "confidence": 0.75}
-        )
+        import services.classifier as classifier  # the test stub module
+        monkeypatch.setattr(classifier, "predict_pr", lambda text: {"label": label, "confidence": 0.75})
     return client.post("/predict", json={"pr_url": url})
 
 
@@ -30,6 +29,8 @@ def test_predict_keeps_original_fields_and_saves(client):
     assert body["owner"] == "acme" and body["repo"] == "api" and body["pr_number"] == 42
     assert body["severity"] == "Critical"
     assert body["created_at"]
+    assert body["title"] == "Remove auth check" and body["files_changed"] == 2
+    assert body["feedback"] is None
 
 
 def test_invalid_url_returns_400(client):
@@ -75,3 +76,29 @@ def test_predict_still_returns_result_when_db_save_fails(client, monkeypatch):
     assert body["label"] == "high_risk"
     assert body["severity"] == "Critical"
     assert "id" not in body
+
+
+def test_feedback_set_and_clear(client):
+    analysis_id = predict(client).json()["id"]
+
+    res = client.put(f"/history/{analysis_id}/feedback", json={"actual_severity": "Safe"})
+    assert res.status_code == 200
+    assert res.json()["feedback"] == "Safe" and res.json()["feedback_at"]
+    assert client.get(f"/history/{analysis_id}").json()["feedback"] == "Safe"
+
+    cleared = client.put(f"/history/{analysis_id}/feedback", json={"actual_severity": None}).json()
+    assert cleared["feedback"] is None and cleared["feedback_at"] is None
+
+    assert client.put(f"/history/{analysis_id}/feedback", json={"actual_severity": "Bogus"}).status_code == 422
+    assert client.put("/history/99999/feedback", json={"actual_severity": "Safe"}).status_code == 404
+
+
+def test_explanation_source_is_saved(client, monkeypatch):
+    import services.explanation as explanation  # the test stub module
+
+    assert predict(client).json()["explanation_source"] == "phi2"  # plain string -> Phi-2
+
+    monkeypatch.setattr(explanation, "generate_explanation", lambda text, title=None, filenames=None: ("From scan.", "scan"))
+    body = predict(client, url="https://github.com/acme/web/pull/1").json()
+    assert body["explanation"] == "From scan." and body["explanation_source"] == "scan"
+    assert client.get(f"/history/{body['id']}").json()["explanation_source"] == "scan"

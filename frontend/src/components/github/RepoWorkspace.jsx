@@ -4,6 +4,7 @@ import api, { errorMessage } from "../../api/client"
 import useApiGet from "../../hooks/useApiGet"
 import { fromApi } from "../../utils/analysisHistory"
 import AnalysisResult from "./AnalysisResult"
+import { useApp } from "../../context/AppContext"
 
 const STATE_COLORS = {
   open: "text-green-400",
@@ -16,6 +17,7 @@ const selectClass =
 
 const RepoWorkspace = ({ repo, token }) => {
   const base = `/github/repos/${repo.owner}/${repo.name}`
+  const { addRun } = useApp()
 
   const [branch, setBranch] = useState("")
   const [compareBase, setCompareBase] = useState(repo.default_branch)
@@ -35,7 +37,9 @@ const RepoWorkspace = ({ repo, token }) => {
     setAnalyses((a) => ({ ...a, [key]: { loading: true } }))
     try {
       const res = await request()
-      setAnalyses((a) => ({ ...a, [key]: { record: fromApi(res.data) } }))
+      const record = fromApi(res.data)
+      addRun(record)
+      setAnalyses((a) => ({ ...a, [key]: { record } }))
     } catch (err) {
       setAnalyses((a) => ({ ...a, [key]: { error: errorMessage(err) } }))
     }
