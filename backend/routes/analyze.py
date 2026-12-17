@@ -7,7 +7,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from services.models import get_models
-from services.history import AnalysisOut, map_severity, save_analysis
+from services.history import AnalysisOut, save_analysis
+from services.risk import combine_risk
 from utils.github import (
     fetch_branch_diff,
     fetch_pr_diff,
@@ -47,6 +48,9 @@ def run_and_save(db: Session, target: dict, code: str) -> dict:
 
     classification = predict_pr(code)
 
+    # Final severity: CodeBERT combined with the rule-based diff scan.
+    risk = combine_risk(classification["label"], code, target.get("filenames"))
+
     print("STEP 3")
 
     explanation = generate_explanation(code, target.get("title"), target.get("filenames"))
@@ -66,7 +70,7 @@ def run_and_save(db: Session, target: dict, code: str) -> dict:
     # Persist the run. If the database is down, still return the prediction
     # rather than throwing away a slow model inference.
     try:
-        record = save_analysis(db, target, classification, explanation)
+        record = save_analysis(db, target, classification, explanation, risk)
         return {
             **result,
             **AnalysisOut.model_validate(record).model_dump(mode="json"),
@@ -90,7 +94,11 @@ def run_and_save(db: Session, target: dict, code: str) -> dict:
             "additions": target.get("additions"),
             "deletions": target.get("deletions"),
             "explanation_source": target.get("explanation_source"),
-            "severity": map_severity(classification["label"]),
+            "severity": risk.severity,
+            "model_severity": risk.model_severity,
+            "scan_severity": risk.scan_severity,
+            "severity_source": risk.source,
+            "scan_findings": risk.findings,
             "saved": False,
         }
 

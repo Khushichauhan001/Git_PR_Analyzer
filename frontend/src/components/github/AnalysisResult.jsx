@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import SeverityBadge from "../SeverityBadge"
+import { SEVERITY_SOURCE_TEXT } from "../../utils/riskMapping"
 
 // Compact result for one analysis (record shape from utils/analysisHistory.fromApi).
 const AnalysisResult = ({ record }) => {
@@ -11,7 +12,8 @@ const AnalysisResult = ({ record }) => {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <SeverityBadge risk={record.severity} />
         <span className="text-gray-400">
-          Confidence {(record.confidence * 100).toFixed(1)}%
+          CodeBERT {(record.confidence * 100).toFixed(1)}%
+          {record.severitySource && ` · ${SEVERITY_SOURCE_TEXT[record.severitySource]}`}
         </span>
         {!record.saved && (
           <span className="text-yellow-400">Not saved to history</span>

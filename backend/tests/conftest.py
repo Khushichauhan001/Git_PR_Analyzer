@@ -49,7 +49,7 @@ def clean_db():
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(
-        analyze_module, "fetch_pr_diff", lambda url, token=None: ("- verifyToken(user)\n", ["routes/admin.js"])
+        analyze_module, "fetch_pr_diff", lambda url, token=None: ("+const total = items.length\n", ["src/app.js"])
     )
     monkeypatch.setattr(
         analyze_module,

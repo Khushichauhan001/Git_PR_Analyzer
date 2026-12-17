@@ -89,3 +89,9 @@ def test_prompt_and_output_cleanup():
 def test_describe_files():
     assert describe_files(["a.py"]) == "1 file (Python)"
     assert describe_files(["a.js", "b.css", "c.md"]) == "3 files (JavaScript, CSS, docs)"
+
+
+def test_off_topic_model_answer_falls_back_to_scan():
+    plan = plan_explanation("+DEBUG = True\n", ["config.py"])
+    text, source = finalize_explanation("This PR introduces raw SQL execution which may increase SQL Injection risk.", plan)
+    assert source == "scan" and "debug mode enabled" in text

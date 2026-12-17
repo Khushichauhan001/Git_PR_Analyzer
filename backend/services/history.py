@@ -1,7 +1,8 @@
+import json
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,10 @@ class AnalysisOut(BaseModel):
     label: str
     severity: str
     confidence: float
+    model_severity: Optional[str] = None
+    scan_severity: Optional[str] = None
+    severity_source: Optional[str] = None
+    scan_findings: list[dict] = []
     explanation: str
     explanation_source: Optional[str] = None
     title: Optional[str] = None
@@ -43,14 +48,24 @@ class AnalysisOut(BaseModel):
     feedback_at: Optional[datetime] = None
     created_at: datetime
 
+    @field_validator("scan_findings", mode="before")
+    @classmethod
+    def _parse_findings(cls, value):
+        if not value:
+            return []
+        return json.loads(value) if isinstance(value, str) else value
+
 
 class FeedbackIn(BaseModel):
     # The correct severity according to a reviewer; null clears feedback.
     actual_severity: Optional[Literal["Critical", "Medium", "Safe"]] = None
 
 
-def save_analysis(db: Session, pr: dict, classification: dict, explanation: str) -> PRAnalysis:
-    """`pr` holds url/owner/repo and either number (PR) or branch/base_branch (branch)."""
+def save_analysis(db: Session, pr: dict, classification: dict, explanation: str, risk=None) -> PRAnalysis:
+    """`pr` holds url/owner/repo and either number (PR) or branch/base_branch (branch).
+
+    `risk` is a services.risk.RiskDecision; without it the severity is CodeBERT's.
+    """
     record = PRAnalysis(
         pr_url=pr["url"],
         owner=pr["owner"],
@@ -65,8 +80,12 @@ def save_analysis(db: Session, pr: dict, classification: dict, explanation: str)
         additions=pr.get("additions"),
         deletions=pr.get("deletions"),
         label=classification["label"],
-        severity=map_severity(classification["label"]),
+        severity=risk.severity if risk else map_severity(classification["label"]),
         confidence=classification["confidence"],
+        model_severity=risk.model_severity if risk else map_severity(classification["label"]),
+        scan_severity=risk.scan_severity if risk else None,
+        severity_source=risk.source if risk else None,
+        scan_findings=risk.findings_json() if risk else None,
         explanation=explanation or "",
         explanation_source=pr.get("explanation_source"),
     )

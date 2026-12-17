@@ -171,8 +171,8 @@ def test_legacy_table_is_stamped_and_upgraded():
     assert {"source", "branch", "base_branch"} <= columns
     with engine.connect() as conn:
         assert conn.execute(text("SELECT source FROM pr_analyses")).scalar() == "pr"  # old row kept
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
-    assert {"title", "author", "feedback"} <= columns
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0005"
+    assert {"title", "author", "feedback", "model_severity", "scan_findings"} <= columns
 
 
 def test_pull_files_and_compare_files(client, github):
