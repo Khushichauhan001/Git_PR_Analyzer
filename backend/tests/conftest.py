@@ -1,0 +1,53 @@
+import os
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND_DIR))
+sys.path.insert(0, str(BACKEND_DIR / "tests"))
+
+# Use the separate test database (set before db.database is imported;
+# load_dotenv does not override variables that are already set).
+os.environ["DATABASE_URL"] = os.getenv(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://riskai:riskai@localhost:5433/riskai_test",
+)
+
+# Stub out the heavy ML modules so tests don't load CodeBERT / Phi-2.
+classifier_stub = types.ModuleType("services.classifier")
+classifier_stub.predict_pr = lambda text: {"label": "high_risk", "confidence": 0.9312}
+explanation_stub = types.ModuleType("services.explanation")
+explanation_stub.generate_explanation = lambda text: "Auth check removed."
+sys.modules["services.classifier"] = classifier_stub
+sys.modules["services.explanation"] = explanation_stub
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import app  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+
+from db.database import engine, init_db  # noqa: E402
+import routes.analyze as analyze_module  # noqa: E402
+
+
+def reset_schema():
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS pr_analyses, alembic_version"))
+
+
+@pytest.fixture(autouse=True)
+def clean_db():
+    # Build the schema through the real Alembic migrations.
+    reset_schema()
+    init_db()
+    yield
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr(analyze_module, "fetch_pr_files", lambda url, token=None: "- verifyToken(user)\n")
+    with TestClient(app) as c:
+        yield c

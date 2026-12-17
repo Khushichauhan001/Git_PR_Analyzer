@@ -10,6 +10,7 @@ const StatsCard = ({
   value,
   color,
   type,
+  subtitle = "",
 }) => {
 
   const icons = {
@@ -66,7 +67,7 @@ const StatsCard = ({
       </div>
 
       <p className="text-sm text-gray-400">
-        Updated 5 mins ago
+        {subtitle}
       </p>
 
     </div>

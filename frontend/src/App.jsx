@@ -170,6 +170,7 @@ import Dashboard from "./pages/Dashboard";
 import Analytics from "./pages/Analytics";
 import PullRequests from "./pages/PullRequests";
 import Vulnerabilities from "./pages/Vulnerabilities";
+import Repositories from "./pages/Repositories";
 
 function App() {
   return (
@@ -179,6 +180,7 @@ function App() {
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/pull-requests" element={<PullRequests />} />
         <Route path="/vulnerabilities" element={<Vulnerabilities />} />
+        <Route path="/repositories" element={<Repositories />} />
       </Routes>
     </MainLayout>
   );
