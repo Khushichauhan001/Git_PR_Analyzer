@@ -4,7 +4,6 @@ from sqlalchemy import inspect, text
 import routes.analyze as analyze_module
 import utils.github as gh
 from db.database import engine, init_db
-from tests_helpers import FakeGitHub
 
 REPO = {
     "full_name": "acme/api", "name": "api", "owner": {"login": "acme"},
@@ -22,16 +21,6 @@ def pull(number, head, base="main", merged=False):
         "html_url": f"https://github.com/acme/api/pull/{number}",
         "created_at": "2026-11-01T00:00:00Z", "updated_at": "2026-11-01T00:00:00Z",
     }
-
-
-@pytest.fixture
-def github(monkeypatch):
-    fake = FakeGitHub()
-    monkeypatch.setattr(gh.requests, "request", fake.request)
-    monkeypatch.setattr(gh, "GITHUB_TOKEN", None)
-    import routes.github as routes_github
-    monkeypatch.setattr(routes_github, "GITHUB_TOKEN", None)
-    return fake
 
 
 def test_status_anonymous_and_with_user_token(client, github):

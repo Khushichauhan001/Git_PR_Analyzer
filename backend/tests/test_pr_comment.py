@@ -4,7 +4,6 @@ import pytest
 
 import routes.analyze as analyze_module
 from services.pr_comment import MARKER
-from test_github import github  # noqa: F401  (fixture)
 
 PR = "https://github.com/acme/api/pull/1"
 COMMENTS = "/repos/acme/api/issues/1/comments"
