@@ -11,21 +11,21 @@ class FakeResponse:
 
 
 class FakeGitHub:
-    """Stands in for requests.get: routes are registered by API path."""
+    """Stands in for requests.request: routes are registered by method and API path."""
 
     def __init__(self):
         self.routes = {}
         self.calls = []
 
-    def add(self, path, data, status=200, headers=None):
-        self.routes[path] = (data, status, headers)
+    def add(self, path, data, status=200, headers=None, method="GET"):
+        self.routes[(method, path)] = (data, status, headers)
 
-    def get(self, url, headers=None, params=None, timeout=None):
+    def request(self, method, url, headers=None, params=None, json=None, timeout=None):
         path = url.replace("https://api.github.com", "")
-        self.calls.append({"path": path, "headers": headers or {}, "params": params or {}})
-        if path not in self.routes:
+        self.calls.append({"method": method, "path": path, "headers": headers or {}, "params": params or {}, "json": json})
+        if (method, path) not in self.routes:
             return FakeResponse({"message": "Not Found"}, 404)
-        data, status, extra = self.routes[path]
+        data, status, extra = self.routes[(method, path)]
         if callable(data):
-            data = data(params or {})
+            data = data(json if method != "GET" else params or {})
         return FakeResponse(data, status, extra)

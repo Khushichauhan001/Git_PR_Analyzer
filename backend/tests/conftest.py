@@ -61,3 +61,17 @@ def client(monkeypatch):
     )
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def github(monkeypatch):
+    """Fake GitHub API (no network); register responses with github.add(...)."""
+    import utils.github as gh
+    import routes.github as routes_github
+    from tests_helpers import FakeGitHub
+
+    fake = FakeGitHub()
+    monkeypatch.setattr(gh.requests, "request", fake.request)
+    monkeypatch.setattr(gh, "GITHUB_TOKEN", None)
+    monkeypatch.setattr(routes_github, "GITHUB_TOKEN", None)
+    return fake

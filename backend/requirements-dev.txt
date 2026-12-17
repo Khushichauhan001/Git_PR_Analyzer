@@ -1,0 +1,4 @@
+# Tests (ML modules are stubbed, so torch/transformers aren't needed).
+-r requirements-api.txt
+pytest
+httpx

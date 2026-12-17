@@ -34,7 +34,7 @@ class RiskDecision:
 def combine_risk(model_label: str, diff: str, filenames: list[str] | None = None) -> RiskDecision:
     model_severity = MODEL_SEVERITY.get(model_label, "Safe")
     findings = find_security_signals(diff)
-    found = [{"key": f.key, "text": f.text, "severity": f.severity} for f in findings]
+    found = [{"key": f.key, "text": f.text, "severity": f.severity, "lines": f.lines} for f in findings]
 
     if found:
         scan_severity = max((f["severity"] for f in found), key=SEVERITY_RANK.__getitem__)
