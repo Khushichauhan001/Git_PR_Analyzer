@@ -2,6 +2,7 @@ import { useState } from "react";
 import api from "../api/client";
 import { Link } from "react-router-dom";
 import SeverityBadge from "./SeverityBadge";
+import RiskBreakdown from "./RiskBreakdown";
 import { fromApi, parsePrUrl } from "../utils/analysisHistory";
 
 const PRAnalyzer = ({ onAnalysisComplete }) => {
@@ -109,10 +110,7 @@ const handleAnalyze = async () => {
         <SeverityBadge risk={result.severity} />
       </p>
 
-      <p>
-        <span className="text-gray-400">Confidence :</span>{" "}
-        {(result.confidence * 100).toFixed(2)}%
-      </p>
+      <RiskBreakdown record={result} />
 
       <p>
         <span className="text-gray-400">Explanation :</span>

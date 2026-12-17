@@ -61,11 +61,31 @@ RULES = [
 
 COMPILED = [(k, side, re.compile(rx, re.IGNORECASE), sentence, finding) for k, side, rx, sentence, finding in RULES]
 
+# Minimum severity each finding implies for the final risk level.
+RULE_SEVERITY = {
+    "auth_removed": "Critical",
+    "hardcoded_secret": "Critical",
+    "raw_sql": "Critical",
+    "code_exec": "Critical",
+    "xss": "Critical",
+    "tls_disabled": "Medium",
+    "validation_removed": "Medium",
+    "cors_any": "Medium",
+    "weak_crypto": "Medium",
+    "debug_on": "Medium",
+    "file_upload": "Medium",
+}
+
+
 @dataclass
 class Finding:
     key: str
     sentence: str
     text: str
+
+    @property
+    def severity(self) -> str:
+        return RULE_SEVERITY.get(self.key, "Medium")
 
 
 def _changed_lines(diff: str):
@@ -85,7 +105,7 @@ def _is_code(line: str) -> bool:
     return bool(stripped) and not stripped.startswith(("#", "//", "*", "/*"))
 
 
-def find_security_signals(diff: str, max_findings: int = 5) -> list[Finding]:
+def find_security_signals(diff: str, max_findings: int = len(RULES)) -> list[Finding]:
     lines = [(side, line) for side, line in _changed_lines(diff) if _is_code(line)]
     findings = []
 
@@ -126,6 +146,10 @@ RISK_WORDS = re.compile(
     r"sql|inject|xss|cross site|script|credential|secret|upload|authoriz|authentic|privileg|unauthori|attack|malicious|expos",
     re.IGNORECASE,
 )
+
+
+def is_docs_or_style_only(filenames: list[str] | None) -> bool:
+    return bool(filenames) and all(_is_doc(f) or _is_style(f) for f in filenames)
 
 
 def _is_doc(name: str) -> bool:
@@ -225,13 +249,29 @@ def is_degenerate(text: str) -> bool:
     return len(set(w.lower() for w in words)) / len(words) < 0.3
 
 
+# Words Phi-2's answer must contain to be accepted for a finding. Findings it
+# was not trained on (debug mode, CORS, TLS, ...) always use the scan text.
+TOPIC_WORDS = {
+    key: re.compile(rx, re.IGNORECASE)
+    for key, rx in {
+        "auth_removed": r"authoriz|authentic|privileg|access control",
+        "hardcoded_secret": r"credential|secret|password|key",
+        "raw_sql": r"sql|inject",
+        "xss": r"xss|cross site|script",
+        "code_exec": r"execut|command|code",
+        "file_upload": r"upload",
+    }.items()
+}
+
+
 def finalize_explanation(model_text: str, plan: ExplanationPlan) -> tuple[str, str]:
     """Return (explanation, source) where source is "phi2" or "scan"."""
     if plan.mode != "phi2":
         return plan.scan_text, "scan"
 
     if plan.findings:
-        if is_degenerate(model_text):
+        topic = TOPIC_WORDS.get(plan.findings[0].key)
+        if is_degenerate(model_text) or not (topic and topic.search(model_text)):
             text, source = f"This PR may introduce security risk: {plan.findings[0].text}.", "scan"
         else:
             text, source = model_text, "phi2"

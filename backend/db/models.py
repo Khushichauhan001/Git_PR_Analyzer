@@ -32,8 +32,14 @@ class PRAnalysis(Base):
     base_branch: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     label: Mapped[str] = mapped_column(String(32))          # low_risk / medium_risk / high_risk
-    severity: Mapped[str] = mapped_column(String(16), index=True)  # Safe / Medium / Critical
-    confidence: Mapped[float] = mapped_column(Float)
+    severity: Mapped[str] = mapped_column(String(16), index=True)  # final: Safe / Medium / Critical
+    confidence: Mapped[float] = mapped_column(Float)              # CodeBERT confidence in `label`
+
+    # How the final severity was decided (services/risk.py). Null for old rows.
+    model_severity: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)   # CodeBERT alone
+    scan_severity: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)    # diff scan alone
+    severity_source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)  # codebert / scan / file_types
+    scan_findings: Mapped[Optional[str]] = mapped_column(Text, nullable=True)          # JSON list
     explanation: Mapped[str] = mapped_column(Text, default="")
     # "phi2" = fine-tuned Phi-2, "scan" = written from the automated diff scan
     explanation_source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)

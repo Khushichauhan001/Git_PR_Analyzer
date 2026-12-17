@@ -14,3 +14,10 @@ export const SEVERITY_COLORS = {
 }
 
 export const mapRisk = (label) => RISK_MAP[label] ?? "Safe"
+
+// Why the final severity was chosen (backend services/risk.py -> severity_source).
+export const SEVERITY_SOURCE_TEXT = {
+  scan: "Raised by the diff scan",
+  codebert: "CodeBERT prediction",
+  file_types: "Docs / styling only",
+}

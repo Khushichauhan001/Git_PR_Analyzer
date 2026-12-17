@@ -17,6 +17,7 @@ import {
 import api, { errorMessage } from "../api/client"
 import useApiGet from "../hooks/useApiGet"
 import SeverityBadge from "../components/SeverityBadge"
+import RiskBreakdown from "../components/RiskBreakdown"
 import { useApp } from "../context/AppContext"
 import { displayTitle, fromApi, repoLabel, targetLabel, timeAgo } from "../utils/analysisHistory"
 import { SEVERITIES, SEVERITY_COLORS } from "../utils/riskMapping"
@@ -199,11 +200,11 @@ const PRDetails = () => {
         <div className={`${card} col-span-2 lg:col-span-1`}>
           <p className="text-gray-400 text-sm mb-3 flex items-center gap-2"><ShieldAlert size={16} /> Risk</p>
           <SeverityBadge risk={record.severity} />
-          <p className="text-xs text-gray-500 mt-3">CodeBERT label: {record.label}</p>
+          {record.severitySource ? <RiskBreakdown record={record} /> : <p className="text-xs text-gray-500 mt-3">CodeBERT label: {record.label}</p>}
         </div>
         <div className={card}>
-          <p className="text-gray-400 text-sm mb-2">Confidence</p>
-          <p className="text-3xl font-bold" style={{ color: SEVERITY_COLORS[record.severity] }}>
+          <p className="text-gray-400 text-sm mb-2">CodeBERT confidence</p>
+          <p className="text-3xl font-bold" style={{ color: SEVERITY_COLORS[record.modelSeverity] }}>
             {(record.confidence * 100).toFixed(1)}%
           </p>
         </div>
